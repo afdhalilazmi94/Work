@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>14-Point PBI LKP C0 Monitoring</title>
+  <style>
+    :root[data-theme="dark"] {
+      --bg: #0b101b;
+      --panel: #141c2b;
+      --panel-2: #1d273b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --ok: #10b981;
+      --err: #ef4444;
+      --border: #2a3750;
+      --console-bg: #070a11;
+    }
+    :root[data-theme="light"] {
+      --bg: #fff8f1;
+      --panel: #ffffff;
+      --panel-2: #fff3e6;
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --ok: #059669;
+      --err: #dc2626;
+      --border: #fed7aa;
+      --console-bg: #111827;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .sub { color: var(--muted); font-size: 0.86rem; margin-top: 3px; }
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    input, select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+    .grow { flex: 1 1 300px; font-family: Consolas, monospace; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { border-color: var(--err); color: var(--err); }
+    .grid-cfg {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    pre#logBox {
+      background: var(--console-bg);
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      height: 320px;
+      overflow: auto;
+      font-family: Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      margin: 10px 0 0;
+      white-space: pre-wrap;
+    }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card row">
+      <div>
+        <h1>14-Point Power BI LKP C0 Monitoring</h1>
+        <div class="sub">GitHub Pages Controller + Gemini Vision Token + Local Runner Bridge</div>
+      </div>
+      <div class="row">
+        <span id="runnerBadge" class="badge">Runner: Checking...</span>
+        <button type="button" id="themeBtn">Light Mode</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>AI Token Bar (<code>GEMINI_API_KEY</code>)</strong>
+      <div class="bar">
+        <input id="aiToken" class="grow" type="password" placeholder="Paste Gemini API Token (AIza...)" autocomplete="off" />
+        <button type="button" id="toggleTokenBtn">Show</button>
+        <button type="button" id="saveTokenBtn">Save</button>
+        <button type="button" id="clearTokenBtn">Clear</button>
+      </div>
+      <div id="tokenHint" class="hint">Stored only in your browser's <code>localStorage</code>. Leave blank to use offline table analysis.</div>
+    </div>
+
+    <div class="card">
+      <strong>Local Runner Endpoint</strong>
+      <div class="bar">
+        <input id="runnerUrl" class="grow" type="text" value="http://127.0.0.1:8765" />
+        <button type="button" id="testRunnerBtn">Test Connection</button>
+      </div>
+      <div class="hint">Start <code>runner_server.py</code> on your Windows PC so this GitHub Page can trigger <code>monitoring_lkp_c0.py</code>.</div>
+    </div>
+
+    <div class="card">
+      <strong>Pipeline Configuration</strong>
+      <div class="grid-cfg">
+        <div class="field">
+          <label for="cfgCluster">Target Cluster</label>
+          <input id="cfgCluster" type="text" value="JABAR-3" />
+        </div>
+        <div class="field">
+          <label for="cfgYear">Target Year</label>
+          <input id="cfgYear" type="text" value="2026" />
+        </div>
+        <div class="field">
+          <label for="cfgMonth">Target Month</label>
+          <input id="cfgMonth" type="text" value="12_DES" />
+        </div>
+        <div class="field">
+          <label for="cfgFallback">Month Fallback</label>
+          <input id="cfgFallback" type="text" value="MTD" />
+        </div>
+        <div class="field">
+          <label for="cfgModel">Gemini Model</label>
+          <input id="cfgModel" type="text" value="gemini-2.5-flash" />
+        </div>
+        <div class="field">
+          <label for="cfgWaGroup">WhatsApp Group</label>
+          <input id="cfgWaGroup" type="text" value="UTC" />
+        </div>
+        <div class="field">
+          <label for="cfgWaMode">WhatsApp Mode</label>
+          <select id="cfgWaMode">
+            <option value="vba_desktop" selected>vba_desktop</option>
+            <option value="web_background">web_background</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgHeadless">Power BI Headless</label>
+          <select id="cfgHeadless">
+            <option value="true" selected>True</option>
+            <option value="false">False</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgDryRun">WhatsApp Dry Run</label>
+          <select id="cfgDryRun">
+            <option value="false" selected>False (Send)</option>
+            <option value="true">True (Preview Only)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfgReplay">Send-Only Folder (Optional)</label>
+          <input id="cfgReplay" type="text" placeholder="D:\Power BI\Monitoring\2026-12-16" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="primary" id="runBtn">Run Pipeline</button>
+        <button type="button" class="danger" id="stopBtn">Stop</button>
+        <button type="button" id="copyCmdBtn">Copy PowerShell Command</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <strong>Live Execution Console</strong>
+        <button type="button" id="clearLogBtn">Clear Log</button>
+      </div>
+      <pre id="logBox">Ready. Start runner_server.py on your PC and click "Run Pipeline".</pre>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "pbi_lkp_c0_gemini_token";
+    const RUNNER_KEY = "pbi_lkp_c0_runner_url";
+    const THEME_KEY = "pbi_lkp_c0_theme";
+    const $ = (id) => document.getElementById(id);
+
+    let pollTimer = null;
+
+    function getApiBase() {
+      return ($("runnerUrl").value.trim() || "http://127.0.0.1:8765").replace(/\/+$/, "");
+    }
+
+    function addLog(msg) {
+      const box = $("logBox");
+      box.textContent += (box.textContent ? "\n" : "") + msg;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      $("themeBtn").textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+      localStorage.setItem(THEME_KEY, theme);
+    }
+
+    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+    $("themeBtn").addEventListener("click", () => {
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+
+    const savedRunner = localStorage.getItem(RUNNER_KEY);
+    if (savedRunner) $("runnerUrl").value = savedRunner;
+
+    const savedToken = localStorage.getItem(TOKEN_KEY) || "";
+    if (savedToken) {
+      $("aiToken").value = savedToken;
+      $("tokenHint").innerHTML = '<span class="ok">Token loaded from localStorage.</span>';
+    }
+
+    $("toggleTokenBtn").addEventListener("click", () => {
+      const inp = $("aiToken");
+      const hidden = inp.type === "password";
+      inp.type = hidden ? "text" : "password";
+      $("toggleTokenBtn").textContent = hidden ? "Hide" : "Show";
+    });
+
+    $("saveTokenBtn").addEventListener("click", () => {
+      const val = $("aiToken").value.trim();
+      localStorage.setItem(TOKEN_KEY, val);
+      $("tokenHint").innerHTML = val
+        ? '<span class="ok">Token saved to localStorage.</span>'
+        : 'Token cleared. Offline analyzer will be used.';
+    });
+
+    $("clearTokenBtn").addEventListener("click", () => {
+      $("aiToken").value = "";
+      localStorage.removeItem(TOKEN_KEY);
+      $("tokenHint").textContent = "Token cleared. Offline analyzer will be used.";
+    });
+
+    $("clearLogBtn").addEventListener("click", () => { $("logBox").textContent = ""; });
+
+    function collectConfig() {
+      return {
+        gemini_api_key: $("aiToken").value.trim(),
+        gemini_model: $("cfgModel").value.trim() || "gemini-2.5-flash",
+        target_cluster: $("cfgCluster").value.trim() || "JABAR-3",
+        target_year: $("cfgYear").value.trim() || String(new Date().getFullYear()),
+        target_month: $("cfgMonth").value.trim() || "12_DES",
+        month_fallback: $("cfgFallback").value.trim() || "MTD",
+        wa_group_name: $("cfgWaGroup").value.trim() || "UTC",
+        wa_mode: $("cfgWaMode").value,
+        pbi_headless: $("cfgHeadless").value === "true",
+        wa_dry_run: $("cfgDryRun").value === "true",
+        send_only_from_folder: $("cfgReplay").value.trim()
+      };
+    }
+
+    $("copyCmdBtn").addEventListener("click", async () => {
+      const cfg = collectConfig();
+      const cmd = `$env:GEMINI_API_KEY="${cfg.gemini_api_key}"; python monitoring_lkp_c0.py`;
+      await navigator.clipboard.writeText(cmd);
+      addLog("[UI] Copied PowerShell run command to clipboard.");
+    });
+
+    async function checkStatus() {
+      const api = getApiBase();
+      localStorage.setItem(RUNNER_KEY, api);
+      try {
+        const res = await fetch(`${api}/status`, { cache: "no-store" });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        $("runnerBadge").innerHTML = data.running
+          ? 'Runner: <span class="ok">Running</span>'
+          : 'Runner: <span class="ok">Online</span>';
+        return true;
+      } catch {
+        $("runnerBadge").innerHTML = 'Runner: <span class="err">Offline</span>';
+        return false;
+      }
+    }
+
+    $("testRunnerBtn").addEventListener("click", async () => {
+      const ok = await checkStatus();
+      addLog(ok ? `[UI] Connected to ${getApiBase()}` : `[UI] Could not reach ${getApiBase()}`);
+    });
+
+    async function pollLogs() {
+      try {
+        const res = await fetch(`${getApiBase()}/logs`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        $("logBox").textContent = data.logs || "";
+        $("logBox").scrollTop = $("logBox").scrollHeight;
+        await checkStatus();
+        if (!data.running && pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      } catch {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+    }
+
+    $("runBtn").addEventListener("click", async () => {
+      const cfg = collectConfig();
+      if (cfg.gemini_api_key) localStorage.setItem(TOKEN_KEY, cfg.gemini_api_key);
+
+      if (!(await checkStatus())) {
+        addLog("[UI] Runner offline. Start `python runner_server.py` on your Windows PC first.");
+        return;
+      }
+      addLog(`[UI] Triggering run for ${cfg.target_cluster} (${cfg.target_month})...`);
+      const res = await fetch(`${getApiBase()}/run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cfg)
+      });
+      const out = await res.json();
+      addLog(`[Runner] ${out.message || JSON.stringify(out)}`);
+      if (!pollTimer) pollTimer = setInterval(pollLogs, 1200);
+    });
+
+    $("stopBtn").addEventListener("click", async () => {
+      try {
+        const res = await fetch(`${getApiBase()}/stop`, { method: "POST" });
+        const out = await res.json();
+        addLog(`[Runner] ${out.message}`);
+      } catch (e) {
+        addLog(`[UI] Stop failed: ${e.message}`);
+      }
+    });
+
+    checkStatus();
+    setInterval(checkStatus, 5000);
+  </script>
+</body>
+</html>
