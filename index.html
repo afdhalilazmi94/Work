@@ -39,7 +39,7 @@
       color: var(--text);
       padding: 20px;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+    .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -116,7 +116,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
-      height: 320px;
+      height: 280px;
       overflow: auto;
       font-family: Consolas, monospace;
       font-size: 0.82rem;
@@ -127,6 +127,104 @@
     .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
     .ok { color: var(--ok); }
     .err { color: var(--err); }
+
+    /* Results & Gallery */
+    .summary-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    @media (max-width: 600px) {
+      .results-grid { grid-template-columns: 1fr; }
+    }
+    .res-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .res-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .res-title { font-weight: 700; font-size: 0.92rem; }
+    .res-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .res-img-wrap {
+      background: #ffffff;
+      padding: 8px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      cursor: zoom-in;
+    }
+    .res-img-wrap img {
+      max-width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+    .res-body {
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      flex: 1;
+    }
+    .res-foot {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    /* Lightbox Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 9999;
+      padding: 24px;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal.open { display: flex; }
+    .modal img {
+      max-width: 95vw;
+      max-height: 82vh;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+    .modal-cap {
+      color: #f8fafc;
+      font-size: 0.9rem;
+      max-width: 900px;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -138,13 +236,17 @@
       </div>
       <div class="row">
         <span id="aiModeBadge" class="badge">AI: Offline</span>
+        <span id="genaiPkgBadge" class="badge">SDK: Unknown</span>
         <span id="runnerBadge" class="badge">Runner: Checking...</span>
         <button type="button" id="themeBtn">Light Mode</button>
       </div>
     </div>
 
     <div class="card">
-      <strong>AI Token Bar (<code>GEMINI_API_KEY</code>)</strong>
+      <div class="row">
+        <strong>AI Token Bar (<code>GEMINI_API_KEY</code>)</strong>
+        <button type="button" id="installGenaiBtn">Install google-genai</button>
+      </div>
       <div class="bar">
         <input id="aiToken" class="grow" type="password" placeholder="Paste Gemini API Token (AIza...)" autocomplete="off" />
         <button type="button" id="toggleTokenBtn">Show</button>
@@ -236,6 +338,27 @@
       </div>
       <pre id="logBox">Ready. Start runner_server.py on your PC and click "Run Pipeline".</pre>
     </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong>Captured Screenshots &amp; AI Analysis</strong>
+          <div id="resultsMeta" class="sub">Click "Refresh Results" to load the latest monitoring folder.</div>
+        </div>
+        <div class="row">
+          <select id="folderSelect" title="Monitoring Date Folder"></select>
+          <button type="button" id="refreshResultsBtn">Refresh Results</button>
+          <button type="button" id="copyFullWaBtn">Copy Full WA Report</button>
+        </div>
+      </div>
+      <div id="summaryBox" class="summary-box" style="display:none;"></div>
+      <div id="resultsGrid" class="results-grid"></div>
+    </div>
+  </div>
+
+  <div id="imgModal" class="modal" onclick="this.classList.remove('open')">
+    <img id="modalImg" src="" alt="Preview" />
+    <div id="modalCap" class="modal-cap"></div>
   </div>
 
   <script>
@@ -246,6 +369,7 @@
     const $ = (id) => document.getElementById(id);
 
     let pollTimer = null;
+    let lastFullWaText = "";
 
     function getApiBase() {
       return ($("runnerUrl").value.trim() || "http://127.0.0.1:8765").replace(/\/+$/, "");
@@ -347,6 +471,120 @@
       addLog("[UI] Copied PowerShell run command to clipboard.");
     });
 
+    async function loadResults(requestedFolder = "") {
+      const api = getApiBase();
+      const qs = requestedFolder ? `?folder=${encodeURIComponent(requestedFolder)}` : "";
+      try {
+        const res = await fetch(`${api}/results${qs}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        const sel = $("folderSelect");
+        sel.innerHTML = "";
+        (data.folders || []).forEach(f => {
+          const opt = document.createElement("option");
+          opt.value = f;
+          opt.textContent = f;
+          if (f === data.folder) opt.selected = true;
+          sel.appendChild(opt);
+        });
+
+        lastFullWaText = data.full_wa_text || "";
+        const items = data.items || [];
+        $("resultsMeta").textContent = data.folder
+          ? `Folder: D:\\Power BI\\Monitoring\\${data.folder} — ${items.length} screenshot(s)`
+          : "No monitoring folders found yet.";
+
+        if (data.summary_text) {
+          $("summaryBox").style.display = "block";
+          $("summaryBox").textContent = data.summary_text;
+        } else {
+          $("summaryBox").style.display = "none";
+        }
+
+        const grid = $("resultsGrid");
+        grid.innerHTML = "";
+        const ts = Date.now();
+
+        items.forEach(item => {
+          const card = document.createElement("div");
+          card.className = "res-card";
+
+          const imgSrc = `${api}${item.image_url}&t=${ts}`;
+          const ptPrefix = item.point_no ? `[Poin ${String(item.point_no).padStart(2, "0")}] ` : "";
+          const redCols = (item.red_box_cols || []).join(", ");
+
+          const head = document.createElement("div");
+          head.className = "res-head";
+          head.innerHTML = `
+            <div>
+              <div class="res-title">${ptPrefix}${escapeHtml(item.poin || item.file_name)}</div>
+              <div class="res-meta">${escapeHtml(item.modul || "")}${item.tabel_desc ? " | " + escapeHtml(item.tabel_desc) : ""}</div>
+            </div>
+            <span class="badge">${item.cv_ok ? '<span class="ok">PASS</span>' : '<span class="err">CHECK</span>'}</span>
+          `;
+
+          const imgWrap = document.createElement("div");
+          imgWrap.className = "res-img-wrap";
+          const img = document.createElement("img");
+          img.src = imgSrc;
+          img.alt = item.file_name;
+          img.loading = "lazy";
+          imgWrap.appendChild(img);
+          imgWrap.addEventListener("click", () => {
+            $("modalImg").src = imgSrc;
+            $("modalCap").textContent = `${ptPrefix}${item.poin || item.file_name} (${item.file_name})`;
+            $("imgModal").classList.add("open");
+          });
+
+          const body = document.createElement("div");
+          body.className = "res-body";
+          body.textContent = item.analysis || "(No analysis text)";
+
+          const foot = document.createElement("div");
+          foot.className = "res-foot";
+          const metaSpan = document.createElement("span");
+          metaSpan.textContent = redCols ? `Red Box: ${redCols}` : item.file_name;
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "btn-sm";
+          copyBtn.textContent = "Copy Analysis";
+          copyBtn.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(item.analysis || "");
+            copyBtn.textContent = "Copied!";
+            setTimeout(() => { copyBtn.textContent = "Copy Analysis"; }, 1200);
+          });
+          foot.appendChild(metaSpan);
+          foot.appendChild(copyBtn);
+
+          card.appendChild(head);
+          card.appendChild(imgWrap);
+          card.appendChild(body);
+          card.appendChild(foot);
+          grid.appendChild(card);
+        });
+      } catch (e) {
+        $("resultsMeta").textContent = "Could not load results (make sure updated runner_server.py is running).";
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    $("folderSelect").addEventListener("change", () => loadResults($("folderSelect").value));
+    $("refreshResultsBtn").addEventListener("click", () => loadResults($("folderSelect").value));
+    $("copyFullWaBtn").addEventListener("click", async () => {
+      if (!lastFullWaText) {
+        addLog("[UI] No WhatsApp report loaded yet.");
+        return;
+      }
+      await navigator.clipboard.writeText(lastFullWaText);
+      addLog("[UI] Copied full WhatsApp report to clipboard.");
+    });
+
     async function checkStatus() {
       const api = getApiBase();
       localStorage.setItem(RUNNER_KEY, api);
@@ -357,9 +595,15 @@
         $("runnerBadge").innerHTML = data.running
           ? 'Runner: <span class="ok">Running</span>'
           : 'Runner: <span class="ok">Online</span>';
+        if (typeof data.has_genai === "boolean") {
+          $("genaiPkgBadge").innerHTML = data.has_genai
+            ? 'SDK: <span class="ok">google-genai OK</span>'
+            : 'SDK: <span class="err">Not Installed</span>';
+        }
         return true;
       } catch {
         $("runnerBadge").innerHTML = 'Runner: <span class="err">Offline</span>';
+        $("genaiPkgBadge").innerHTML = 'SDK: Unknown';
         return false;
       }
     }
@@ -367,6 +611,7 @@
     $("testRunnerBtn").addEventListener("click", async () => {
       const ok = await checkStatus();
       addLog(ok ? `[UI] Connected to ${getApiBase()}` : `[UI] Could not reach ${getApiBase()}`);
+      if (ok) loadResults();
     });
 
     async function pollLogs() {
@@ -380,6 +625,7 @@
         if (!data.running && pollTimer) {
           clearInterval(pollTimer);
           pollTimer = null;
+          loadResults();
         }
       } catch {
         if (pollTimer) {
@@ -388,6 +634,26 @@
         }
       }
     }
+
+    $("installGenaiBtn").addEventListener("click", async () => {
+      if (!(await checkStatus())) {
+        addLog("[UI] Runner offline. Start `start_runner_silent.vbs` on your Windows PC first.");
+        return;
+      }
+      addLog("[UI] Requesting `pip install -U google-genai` on local runner...");
+      try {
+        const res = await fetch(`${getApiBase()}/install-genai`, { method: "POST" });
+        const out = await res.json();
+        if (!res.ok) {
+          addLog(`[Runner] ${out.message || out.error || "Update runner_server.py in D:\\Work to enable 1-click install."}`);
+          return;
+        }
+        addLog(`[Runner] ${out.message}`);
+        if (!pollTimer) pollTimer = setInterval(pollLogs, 1200);
+      } catch (e) {
+        addLog(`[UI] Install request failed: ${e.message}`);
+      }
+    });
 
     $("runBtn").addEventListener("click", async () => {
       const cfg = collectConfig();
@@ -421,7 +687,7 @@
       }
     });
 
-    checkStatus();
+    checkStatus().then(ok => { if (ok) loadResults(); });
     setInterval(checkStatus, 5000);
   </script>
 </body>
