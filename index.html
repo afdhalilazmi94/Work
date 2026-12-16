@@ -145,8 +145,29 @@
       gap: 16px;
       margin-top: 14px;
     }
+    .results-grid.view-small {
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    }
+    .results-grid.view-small .res-img-wrap img {
+      max-height: 200px;
+    }
+    .results-grid.view-medium {
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+    }
+    .results-grid.view-medium .res-img-wrap img {
+      max-height: 340px;
+    }
+    .results-grid.view-large {
+      grid-template-columns: 1fr;
+    }
+    .results-grid.view-large .res-img-wrap img {
+      max-height: 760px;
+    }
     @media (max-width: 600px) {
-      .results-grid { grid-template-columns: 1fr; }
+      .results-grid,
+      .results-grid.view-small,
+      .results-grid.view-medium,
+      .results-grid.view-large { grid-template-columns: 1fr; }
     }
     .res-card {
       background: var(--panel-2);
@@ -346,6 +367,11 @@
           <div id="resultsMeta" class="sub">Click "Refresh Results" to load the latest monitoring folder.</div>
         </div>
         <div class="row">
+          <select id="viewSizeSelect" title="Screenshot View Size">
+            <option value="small">View: Small</option>
+            <option value="medium" selected>View: Medium</option>
+            <option value="large">View: Large</option>
+          </select>
           <select id="folderSelect" title="Monitoring Date Folder"></select>
           <button type="button" id="refreshResultsBtn">Refresh Results</button>
           <button type="button" id="copyFullWaBtn">Copy Full WA Report</button>
@@ -366,6 +392,7 @@
     const MODEL_KEY = "pbi_lkp_c0_gemini_model";
     const RUNNER_KEY = "pbi_lkp_c0_runner_url";
     const THEME_KEY = "pbi_lkp_c0_theme";
+    const VIEW_KEY = "pbi_lkp_c0_view_size";
     const $ = (id) => document.getElementById(id);
 
     let pollTimer = null;
@@ -399,6 +426,18 @@
         $("tokenHint").textContent = "Empty = Offline Table Analyzer. Enter a token to automatically run with the selected Gemini model.";
       }
     }
+
+    function applyViewSize(size) {
+      const valid = ["small", "medium", "large"].includes(size) ? size : "medium";
+      const grid = $("resultsGrid");
+      grid.classList.remove("view-small", "view-medium", "view-large");
+      grid.classList.add("view-" + valid);
+      $("viewSizeSelect").value = valid;
+      localStorage.setItem(VIEW_KEY, valid);
+    }
+
+    applyViewSize(localStorage.getItem(VIEW_KEY) || "medium");
+    $("viewSizeSelect").addEventListener("change", () => applyViewSize($("viewSizeSelect").value));
 
     applyTheme(localStorage.getItem(THEME_KEY) || "dark");
     $("themeBtn").addEventListener("click", () => {
