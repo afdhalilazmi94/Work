@@ -484,7 +484,12 @@
       syncAiState();
     });
 
-    $("clearLogBtn").addEventListener("click", () => { $("logBox").textContent = ""; });
+    $("clearLogBtn").addEventListener("click", async () => {
+      $("logBox").textContent = "";
+      try {
+        await fetch(`${getApiBase()}/clear-logs`, { method: "POST" });
+      } catch {}
+    });
 
     function collectConfig() {
       const token = $("aiToken").value.trim();
@@ -705,15 +710,22 @@
         addLog("[UI] Runner offline. Start `start_runner_silent.vbs` on your Windows PC first.");
         return;
       }
-      addLog(`[UI] Triggering run for ${cfg.target_cluster} (${cfg.target_month}) | AI=${cfg.gemini_api_key ? cfg.gemini_model : "Offline"}...`);
-      const res = await fetch(`${getApiBase()}/run`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cfg)
-      });
-      const out = await res.json();
-      addLog(`[Runner] ${out.message || JSON.stringify(out)}`);
-      if (!pollTimer) pollTimer = setInterval(pollLogs, 1200);
+      $("logBox").textContent = `[UI] Triggering run for ${cfg.target_cluster} (${cfg.target_month}) | AI=${cfg.gemini_api_key ? cfg.gemini_model : "Offline"}...`;
+      try {
+        const res = await fetch(`${getApiBase()}/run`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cfg)
+        });
+        const out = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
+        addLog(`[Runner] ${out.message || JSON.stringify(out)}`);
+        if (!res.ok) {
+          return;
+        }
+        if (!pollTimer) pollTimer = setInterval(pollLogs, 1200);
+      } catch (e) {
+        addLog(`[UI ERROR] Failed to trigger /run: ${e.message}`);
+      }
     });
 
     $("stopBtn").addEventListener("click", async () => {
